@@ -57,6 +57,18 @@ _FIELD_TO_COLUMN = {
     "notes": "notes",
 }
 
+_REQUIRED_FIELDS = (
+    ("business_name", "Business name"),
+    ("broad_industry", "Broad industry"),
+    ("specific_industry", "Specific industry"),
+    ("source_year", "Source year"),
+    ("source_id", "Source ID"),
+    ("newspaper", "Newspaper"),
+    ("city_directories", "In city directories"),
+    ("google_modern_business", "Google modern business"),
+    ("biz_id", "Business ID"),
+)
+
 _DETAIL_SELECT = """
     SELECT b.*, creator.username AS created_by_username, editor.username AS updated_by_username
     FROM businesses AS b
@@ -176,6 +188,13 @@ class BusinessFields(BaseModel):
 
 class BusinessCreate(BusinessFields):
     business_name: str = Field(min_length=1, max_length=500)
+    broad_industry: str = Field(min_length=1, max_length=500)
+    specific_industry: str = Field(min_length=1, max_length=500)
+    source_year: int = Field(ge=YEAR_MIN, le=YEAR_MAX)
+    source_id: str = Field(min_length=1, max_length=500)
+    newspaper: str = Field(min_length=1, max_length=500)
+    city_directories: bool
+    google_modern_business: bool
 
 
 class BusinessUpdate(BusinessFields):
@@ -441,7 +460,7 @@ async def update_business(
     values = _clean_values(body.model_dump(exclude_unset=True))
     expected_version = values.pop("expected_version")
 
-    for required_field, label in (("business_name", "Business name"), ("biz_id", "Business ID")):
+    for required_field, label in _REQUIRED_FIELDS:
         if required_field in values and values[required_field] is None:
             raise HTTPException(status_code=422, detail=f"{label} cannot be empty.")
 

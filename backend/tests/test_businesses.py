@@ -39,6 +39,21 @@ def _base_row(**overrides: str) -> dict[str, str]:
     return row
 
 
+def _write_payload(name: str, **overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "businessName": name,
+        "broadIndustry": "Test Industry",
+        "specificIndustry": "Testing",
+        "sourceYear": 1955,
+        "sourceId": "TEST-SOURCE",
+        "newspaper": "Test Newspaper",
+        "cityDirectories": False,
+        "googleModernBusiness": False,
+    }
+    payload.update(overrides)
+    return payload
+
+
 def test_csv_import_cleans_values_and_removes_duplicates(tmp_path: Path) -> None:
     source = tmp_path / "businesses.csv"
     _write_csv(
@@ -310,7 +325,7 @@ def test_researcher_can_create_and_update_a_record(api_client: TestClient) -> No
 
     unauthenticated = api_client.post(
         "/api/v1/businesses",
-        json={"businessName": f"Manual Test {marker}"},
+        json=_write_payload(f"Manual Test {marker}"),
         headers={"Origin": ORIGIN},
     )
     assert unauthenticated.status_code == 401
@@ -319,20 +334,17 @@ def test_researcher_can_create_and_update_a_record(api_client: TestClient) -> No
 
     created = api_client.post(
         "/api/v1/businesses",
-        json={
-            "businessName": f"Manual Test {marker}",
-            "sourceYear": 1955,
-            "appearanceDecade": "1950s",
-            "broadIndustry": "Test Industry",
-            "specificIndustry": "Testing",
-            "ifClosed": True,
-            "address": "1 Test Way, Gainesville, Florida",
-            "postal": "32601",
-            "pointX": -82.3257,
-            "pointY": 29.6516,
-            "socialMedia": False,
-            "notes": "Created through the researcher API.",
-        },
+        json=_write_payload(
+            f"Manual Test {marker}",
+            appearanceDecade="1950s",
+            ifClosed=True,
+            address="1 Test Way, Gainesville, Florida",
+            postal="32601",
+            pointX=-82.3257,
+            pointY=29.6516,
+            socialMedia=False,
+            notes="Created through the researcher API.",
+        ),
         headers={"Origin": ORIGIN},
     )
     assert created.status_code == 201
@@ -387,7 +399,7 @@ def test_stale_update_is_rejected_without_overwriting(api_client: TestClient) ->
 
     created = api_client.post(
         "/api/v1/businesses",
-        json={"businessName": f"Concurrency Test {marker}", "notes": "original"},
+        json=_write_payload(f"Concurrency Test {marker}", notes="original"),
         headers={"Origin": ORIGIN},
     )
     assert created.status_code == 201
@@ -441,7 +453,7 @@ def test_parallel_saves_of_the_same_version_only_one_wins(api_client: TestClient
 
     created = api_client.post(
         "/api/v1/businesses",
-        json={"businessName": f"Parallel Test {marker}", "notes": "original"},
+        json=_write_payload(f"Parallel Test {marker}", notes="original"),
         headers={"Origin": ORIGIN},
     )
     assert created.status_code == 201
@@ -473,27 +485,27 @@ def test_record_writes_reject_invalid_values_and_origins(api_client: TestClient)
 
     invalid_year = api_client.post(
         "/api/v1/businesses",
-        json={"businessName": "Bad Year", "sourceYear": 1500},
+        json=_write_payload("Bad Year", sourceYear=1500),
         headers={"Origin": ORIGIN},
     )
     invalid_postal = api_client.post(
         "/api/v1/businesses",
-        json={"businessName": "Bad Postal", "postal": "26-01"},
+        json=_write_payload("Bad Postal", postal="26-01"),
         headers={"Origin": ORIGIN},
     )
     invalid_decade = api_client.post(
         "/api/v1/businesses",
-        json={"businessName": "Bad Decade", "appearanceDecade": "1955"},
+        json=_write_payload("Bad Decade", appearanceDecade="1955"),
         headers={"Origin": ORIGIN},
     )
     untrusted_origin = api_client.post(
         "/api/v1/businesses",
-        json={"businessName": "Bad Origin"},
+        json=_write_payload("Bad Origin"),
         headers={"Origin": "https://untrusted.example"},
     )
     missing_origin = api_client.post(
         "/api/v1/businesses",
-        json={"businessName": "No Origin"},
+        json=_write_payload("No Origin"),
     )
     missing_record = api_client.patch(
         "/api/v1/businesses/999999999",
@@ -507,3 +519,80 @@ def test_record_writes_reject_invalid_values_and_origins(api_client: TestClient)
     assert untrusted_origin.status_code == 403
     assert missing_origin.status_code == 403
     assert missing_record.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "businessName",
+        "broadIndustry",
+        "specificIndustry",
+        "sourceYear",
+        "sourceId",
+        "newspaper",
+        "cityDirectories",
+        "googleModernBusiness",
+    ],
+)
+def test_create_requires_each_mandatory_field(api_client: TestClient, field: str) -> None:
+    _log_in(api_client)
+    payload = _write_payload("Required Field Test")
+    payload.pop(field)
+
+    response = api_client.post(
+        "/api/v1/businesses",
+        json=payload,
+        headers={"Origin": ORIGIN},
+    )
+
+    assert response.status_code == 422
+
+
+def test_create_rejects_whitespace_only_required_text(api_client: TestClient) -> None:
+    _log_in(api_client)
+
+    for field in ("businessName", "broadIndustry", "specificIndustry", "sourceId", "newspaper"):
+        payload = _write_payload("Whitespace Test")
+        payload[field] = "   "
+
+        response = api_client.post(
+            "/api/v1/businesses",
+            json=payload,
+            headers={"Origin": ORIGIN},
+        )
+
+        assert response.status_code == 422, field
+
+
+def test_update_rejects_clearing_required_fields(api_client: TestClient) -> None:
+    _log_in(api_client)
+    marker = f"clear-{uuid.uuid4().hex[:10]}"
+
+    created = api_client.post(
+        "/api/v1/businesses",
+        json=_write_payload(f"Clear Required Test {marker}"),
+        headers={"Origin": ORIGIN},
+    )
+    assert created.status_code == 201
+    record_id = created.json()["id"]
+    version = created.json()["version"]
+
+    try:
+        for field in (
+            "businessName",
+            "broadIndustry",
+            "specificIndustry",
+            "sourceYear",
+            "sourceId",
+            "newspaper",
+            "cityDirectories",
+            "googleModernBusiness",
+        ):
+            response = api_client.patch(
+                f"/api/v1/businesses/{record_id}",
+                json={field: None, "expectedVersion": version},
+                headers={"Origin": ORIGIN},
+            )
+            assert response.status_code == 422, field
+    finally:
+        _delete_record(record_id)
