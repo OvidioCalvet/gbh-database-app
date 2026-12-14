@@ -12,8 +12,23 @@ import {
   emptyFormValues,
   type FormValues,
 } from './businessFormValues'
+import {
+  broadIndustryOptions,
+  genderOptions,
+  newspaperOptions,
+  ownershipDemographicOptions,
+  ownershipTypeOptions,
+  raceOptions,
+} from './businessFormOptions'
 
-type InputKind = 'text' | 'number' | 'url' | 'textarea' | 'boolean' | 'closed'
+type InputKind =
+  | 'text'
+  | 'number'
+  | 'url'
+  | 'textarea'
+  | 'boolean'
+  | 'closed'
+  | 'select'
 
 interface FieldDefinition {
   key: keyof FormValues
@@ -26,6 +41,7 @@ interface FieldDefinition {
   step?: number
   fullWidth?: boolean
   required?: boolean
+  options?: readonly string[]
 }
 
 interface FieldGroup {
@@ -55,8 +71,8 @@ const fieldGroups: FieldGroup[] = [
       {
         key: 'broadIndustry',
         label: 'Broad industry',
-        kind: 'text',
-        placeholder: 'Food Industry and Trade',
+        kind: 'select',
+        options: broadIndustryOptions,
         required: true,
       },
       {
@@ -107,13 +123,19 @@ const fieldGroups: FieldGroup[] = [
     legend: 'People and ownership',
     fields: [
       { key: 'ownerName', label: 'Owner name', kind: 'text' },
-      { key: 'race', label: 'Race', kind: 'text', placeholder: 'Black, White, Asian…' },
-      { key: 'gender', label: 'Gender', kind: 'text', placeholder: 'Male, Female…' },
-      { key: 'ownershipType', label: 'Ownership type', kind: 'text' },
+      { key: 'race', label: 'Race', kind: 'select', options: raceOptions },
+      { key: 'gender', label: 'Gender', kind: 'select', options: genderOptions },
+      {
+        key: 'ownershipType',
+        label: 'Ownership type',
+        kind: 'select',
+        options: ownershipTypeOptions,
+      },
       {
         key: 'ownershipDemographic',
         label: 'Ownership demographic',
-        kind: 'text',
+        kind: 'select',
+        options: ownershipDemographicOptions,
       },
     ],
   },
@@ -184,7 +206,13 @@ const fieldGroups: FieldGroup[] = [
     legend: 'Sources and notes',
     fields: [
       { key: 'sourceId', label: 'Source ID', kind: 'text', required: true },
-      { key: 'newspaper', label: 'Newspaper', kind: 'text', required: true },
+      {
+        key: 'newspaper',
+        label: 'Newspaper',
+        kind: 'select',
+        options: newspaperOptions,
+        required: true,
+      },
       {
         key: 'cityDirectories',
         label: 'In city directories',
@@ -228,7 +256,7 @@ const urlFields: (keyof FormValues)[] = [
 
 const requiredTextFields: { key: keyof FormValues; message: string }[] = [
   { key: 'businessName', message: 'Enter a business name.' },
-  { key: 'broadIndustry', message: 'Enter a broad industry.' },
+  { key: 'broadIndustry', message: 'Select a broad industry.' },
   { key: 'specificIndustry', message: 'Enter a specific industry.' },
   { key: 'sourceId', message: 'Enter a source ID.' },
   { key: 'newspaper', message: 'Enter a newspaper or publication.' },
@@ -488,6 +516,11 @@ export default function BusinessForm({
                 [field.hint ? hintId : null, fieldError ? errorId : null]
                   .filter(Boolean)
                   .join(' ') || undefined
+              const currentValue = values[field.key]
+              const showCurrentValue =
+                field.kind === 'select' &&
+                currentValue !== '' &&
+                !(field.options ?? []).includes(currentValue)
 
               return (
                 <div
@@ -513,6 +546,28 @@ export default function BusinessForm({
                       aria-invalid={Boolean(fieldError)}
                       aria-describedby={describedBy}
                     />
+                  ) : field.kind === 'select' ? (
+                    <select
+                      id={inputId}
+                      value={values[field.key]}
+                      onChange={(event) => setField(field.key, event.target.value)}
+                      required={field.required}
+                      aria-required={field.required || undefined}
+                      aria-invalid={Boolean(fieldError)}
+                      aria-describedby={describedBy}
+                    >
+                      <option value="">{field.required ? 'Select…' : 'Unknown'}</option>
+                      {showCurrentValue && (
+                        <option value={values[field.key]}>
+                          {values[field.key]} (current value)
+                        </option>
+                      )}
+                      {field.options?.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
                   ) : field.kind === 'boolean' || field.kind === 'closed' ? (
                     <select
                       id={inputId}
