@@ -25,6 +25,7 @@ interface FieldDefinition {
   max?: number
   step?: number
   fullWidth?: boolean
+  required?: boolean
 }
 
 interface FieldGroup {
@@ -42,6 +43,7 @@ const fieldGroups: FieldGroup[] = [
         label: 'Business name',
         kind: 'text',
         placeholder: 'Johnson Brothers',
+        required: true,
       },
       {
         key: 'bizId',
@@ -55,19 +57,21 @@ const fieldGroups: FieldGroup[] = [
         label: 'Broad industry',
         kind: 'text',
         placeholder: 'Food Industry and Trade',
+        required: true,
       },
       {
         key: 'specificIndustry',
         label: 'Specific industry',
         kind: 'text',
         placeholder: 'Groceries',
+        required: true,
       },
     ],
   },
   {
     legend: 'Dates and status',
     fields: [
-      { key: 'sourceYear', label: 'Source year', kind: 'number', min: 1800, max: 2100 },
+      { key: 'sourceYear', label: 'Source year', kind: 'number', min: 1800, max: 2100, required: true },
       {
         key: 'foundingYear',
         label: 'Founding year',
@@ -123,7 +127,12 @@ const fieldGroups: FieldGroup[] = [
         placeholder: '608 SW 4th Ave, Gainesville, Florida',
         fullWidth: true,
       },
-      { key: 'oldAddress', label: 'Old address', kind: 'text', fullWidth: true },
+      { key: 'oldAddress',
+        label: 'Old address',
+        placeholder: 'Use only for businesses pre 1950s, see address conversion list', 
+        kind: 'text', 
+        fullWidth: true 
+      },
       {
         key: 'postal',
         label: 'Postal code',
@@ -174,13 +183,19 @@ const fieldGroups: FieldGroup[] = [
   {
     legend: 'Sources and notes',
     fields: [
-      { key: 'sourceId', label: 'Source ID', kind: 'text' },
-      { key: 'newspaper', label: 'Newspaper', kind: 'text' },
-      { key: 'cityDirectories', label: 'In city directories', kind: 'boolean' },
+      { key: 'sourceId', label: 'Source ID', kind: 'text', required: true },
+      { key: 'newspaper', label: 'Newspaper', kind: 'text', required: true },
+      {
+        key: 'cityDirectories',
+        label: 'In city directories',
+        kind: 'boolean',
+        required: true,
+      },
       {
         key: 'googleModernBusiness',
         label: 'Google modern business',
         kind: 'boolean',
+        required: true,
       },
       {
         key: 'notes',
@@ -211,11 +226,25 @@ const urlFields: (keyof FormValues)[] = [
   'linkGbhStory',
 ]
 
+const requiredTextFields: { key: keyof FormValues; message: string }[] = [
+  { key: 'businessName', message: 'Enter a business name.' },
+  { key: 'broadIndustry', message: 'Enter a broad industry.' },
+  { key: 'specificIndustry', message: 'Enter a specific industry.' },
+  { key: 'sourceId', message: 'Enter a source ID.' },
+  { key: 'newspaper', message: 'Enter a newspaper or publication.' },
+]
+
 function validate(values: FormValues): Record<string, string> {
   const errors: Record<string, string> = {}
 
-  if (!values.businessName.trim()) {
-    errors.businessName = 'Enter a business name.'
+  for (const { key, message } of requiredTextFields) {
+    if (!values[key].trim()) {
+      errors[key] = message
+    }
+  }
+
+  if (!values.sourceYear.trim()) {
+    errors.sourceYear = 'Enter a source year.'
   }
 
   for (const field of yearFields) {
@@ -225,6 +254,14 @@ function validate(values: FormValues): Record<string, string> {
     if (!Number.isInteger(year) || year < 1800 || year > 2100) {
       errors[field] = 'Use a four-digit year between 1800 and 2100.'
     }
+  }
+
+  if (values.cityDirectories === '') {
+    errors.cityDirectories = 'Choose whether the business appears in city directories.'
+  }
+
+  if (values.googleModernBusiness === '') {
+    errors.googleModernBusiness = 'Choose whether Google lists this as a modern business.'
   }
 
   if (values.appearanceDecade.trim() && !/^\d{4}s$/.test(values.appearanceDecade.trim())) {
@@ -278,14 +315,14 @@ function toWriteInput(values: FormValues): BusinessWriteInput {
   return {
     bizId: optionalText(values.bizId),
     businessName: values.businessName.trim(),
-    sourceYear: optionalNumber(values.sourceYear),
+    sourceYear: Number(values.sourceYear),
     foundingYear: optionalNumber(values.foundingYear),
     firstAppearance: optionalNumber(values.firstAppearance),
     appearanceDecade: optionalText(values.appearanceDecade),
     endYear: optionalNumber(values.endYear),
     ifClosed: optionalFlag(values.ifClosed),
-    broadIndustry: optionalText(values.broadIndustry),
-    specificIndustry: optionalText(values.specificIndustry),
+    broadIndustry: values.broadIndustry.trim(),
+    specificIndustry: values.specificIndustry.trim(),
     race: optionalText(values.race),
     gender: optionalText(values.gender),
     ownerName: optionalText(values.ownerName),
@@ -304,10 +341,10 @@ function toWriteInput(values: FormValues): BusinessWriteInput {
     youtubeUrl: optionalText(values.youtubeUrl),
     xUrl: optionalText(values.xUrl),
     linkedinUrl: optionalText(values.linkedinUrl),
-    sourceId: optionalText(values.sourceId),
-    newspaper: optionalText(values.newspaper),
-    cityDirectories: optionalFlag(values.cityDirectories),
-    googleModernBusiness: optionalFlag(values.googleModernBusiness),
+    sourceId: values.sourceId.trim(),
+    newspaper: values.newspaper.trim(),
+    cityDirectories: values.cityDirectories === 'true',
+    googleModernBusiness: values.googleModernBusiness === 'true',
     linkOhInterview: optionalText(values.linkOhInterview),
     linkGbhStory: optionalText(values.linkGbhStory),
     notes: optionalText(values.notes),
@@ -459,7 +496,7 @@ export default function BusinessForm({
                 >
                   <label htmlFor={inputId}>
                     {field.label}
-                    {field.key === 'businessName' && (
+                    {field.required && (
                       <span className="record-form__required"> (required)</span>
                     )}
                   </label>
@@ -471,6 +508,8 @@ export default function BusinessForm({
                       onChange={(event) => setField(field.key, event.target.value)}
                       placeholder={field.placeholder}
                       rows={4}
+                      required={field.required}
+                      aria-required={field.required || undefined}
                       aria-invalid={Boolean(fieldError)}
                       aria-describedby={describedBy}
                     />
@@ -479,10 +518,12 @@ export default function BusinessForm({
                       id={inputId}
                       value={values[field.key]}
                       onChange={(event) => setField(field.key, event.target.value)}
+                      required={field.required}
+                      aria-required={field.required || undefined}
                       aria-invalid={Boolean(fieldError)}
                       aria-describedby={describedBy}
                     >
-                      <option value="">Unknown</option>
+                      <option value="">{field.required ? 'Select…' : 'Unknown'}</option>
                       {field.kind === 'closed' ? (
                         <>
                           <option value="false">Open</option>
@@ -507,6 +548,8 @@ export default function BusinessForm({
                       step={field.step}
                       inputMode={field.kind === 'number' ? 'decimal' : undefined}
                       autoComplete="off"
+                      required={field.required}
+                      aria-required={field.required || undefined}
                       aria-invalid={Boolean(fieldError)}
                       aria-describedby={describedBy}
                     />

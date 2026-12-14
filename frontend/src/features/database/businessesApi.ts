@@ -51,6 +51,13 @@ export type BusinessWriteInput = Omit<
 > & {
   bizId?: string | null
   businessName: string
+  broadIndustry: string
+  specificIndustry: string
+  sourceYear: number
+  sourceId: string
+  newspaper: string
+  cityDirectories: boolean
+  googleModernBusiness: boolean
 }
 
 /** The version read from the record, required to detect concurrent edits. */

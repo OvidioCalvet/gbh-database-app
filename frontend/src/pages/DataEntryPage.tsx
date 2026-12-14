@@ -186,8 +186,10 @@ export default function DataEntryPage() {
               <p className="eyebrow">New record</p>
               <h2>Add a business record</h2>
               <p>
-                Only the business name is required. Leave a field blank when the research does not
-                provide a value; blank fields are stored as unknown rather than as empty text.
+                Business name, broad industry, specific industry, source year, source ID,
+                newspaper, in city directories, and Google modern business are required. Leave
+                the other fields blank when the research does not provide a value; blank fields
+                are stored as unknown rather than as empty text.
               </p>
             </div>
             <BusinessForm mode="create" />
