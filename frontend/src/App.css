@@ -158,9 +158,6 @@
 }
 
 .site-header__data-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
   font-weight: 800;
 }
 
