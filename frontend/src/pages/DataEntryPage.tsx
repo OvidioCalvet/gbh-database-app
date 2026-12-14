@@ -39,6 +39,7 @@ export default function DataEntryPage() {
   const [isSearching, setIsSearching] = useState(false)
   const [selected, setSelected] = useState<BusinessDetail | null>(null)
   const [detailError, setDetailError] = useState('')
+  const [notice, setNotice] = useState('')
   const [isLoadingDetail, setIsLoadingDetail] = useState(false)
   const [reloadNonce, setReloadNonce] = useState(0)
 
@@ -72,6 +73,7 @@ export default function DataEntryPage() {
     }
 
     setSearchError('')
+    setNotice('')
     setIsSearching(true)
     setSelected(null)
 
@@ -90,6 +92,7 @@ export default function DataEntryPage() {
 
   async function openRecord(record: BusinessRecord) {
     setDetailError('')
+    setNotice('')
     setIsLoadingDetail(true)
     setSelected(null)
 
@@ -138,6 +141,14 @@ export default function DataEntryPage() {
           : record,
       ) ?? current,
     )
+  }
+
+  function handleRecordDeleted(id: number) {
+    setSelected(null)
+    setDetailError('')
+    setResults((current) => current?.filter((record) => record.id !== id) ?? current)
+    setResultTotal((current) => Math.max(0, current - 1))
+    setNotice('Record deleted.')
   }
 
   return (
@@ -226,6 +237,7 @@ export default function DataEntryPage() {
                   version={selected.version}
                   initialValues={detailToFormValues(selected)}
                   onSaved={handleRecordSaved}
+                  onDeleted={handleRecordDeleted}
                   onCancel={() => setSelected(null)}
                   onReload={() => {
                     void reloadSelected()
@@ -234,6 +246,11 @@ export default function DataEntryPage() {
               </div>
             ) : (
               <div className="record-search">
+                {notice && (
+                  <p className="record-form__success" role="status">
+                    {notice}
+                  </p>
+                )}
                 <div className="data-entry-panel__intro">
                   <p className="eyebrow">Individual record updates</p>
                   <h2>Find and update one record</h2>

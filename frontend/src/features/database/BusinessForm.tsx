@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import {
   BusinessesApiError,
   createBusiness,
+  deleteBusiness,
   updateBusiness,
   type BusinessDetail,
   type BusinessWriteInput,
@@ -379,21 +380,25 @@ function toWriteInput(values: FormValues): BusinessWriteInput {
   }
 }
 
-function describeError(error: unknown): string {
+function describeError(error: unknown, action: 'save' | 'delete' = 'save'): string {
   if (error instanceof BusinessesApiError) {
     if (error.status === 401) {
-      return 'Your session has expired. Sign in again to save changes.'
+      return 'Your session has expired. Sign in again to continue.'
     }
     if (error.status === 403) {
-      return 'This browser origin is not allowed to save records.'
+      return 'This browser origin is not allowed to modify records.'
     }
     if (error.status === 409) {
-      return 'This record was changed by someone else since you opened it. Your changes were not saved.'
+      return action === 'delete'
+        ? 'This record was changed by someone else since you opened it. Reload it before deleting.'
+        : 'This record was changed by someone else since you opened it. Your changes were not saved.'
     }
     return error.message
   }
 
-  return 'The record could not be saved. Check your connection and try again.'
+  return action === 'delete'
+    ? 'The record could not be deleted. Check your connection and try again.'
+    : 'The record could not be saved. Check your connection and try again.'
 }
 
 interface BusinessFormProps {
@@ -402,6 +407,7 @@ interface BusinessFormProps {
   recordId?: number
   version?: number
   onSaved?: (detail: BusinessDetail) => void
+  onDeleted?: (id: number) => void
   onCancel?: () => void
   onReload?: () => void
 }
@@ -412,6 +418,7 @@ export default function BusinessForm({
   recordId,
   version,
   onSaved,
+  onDeleted,
   onCancel,
   onReload,
 }: BusinessFormProps) {
@@ -421,6 +428,8 @@ export default function BusinessForm({
   const [success, setSuccess] = useState('')
   const [conflict, setConflict] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const formId = useId()
 
   function setField(key: keyof FormValues, value: string) {
@@ -473,6 +482,32 @@ export default function BusinessForm({
       setFormError(describeError(error))
     } finally {
       setIsSubmitting(false)
+    }
+  }
+
+  async function handleDelete() {
+    setFormError('')
+    setSuccess('')
+    setConflict(false)
+
+    if (recordId === undefined || version === undefined) {
+      setFormError('This record could not be checked for recent changes. Reload it and try again.')
+      setConfirmDelete(false)
+      return
+    }
+
+    setIsDeleting(true)
+    try {
+      await deleteBusiness(recordId, version)
+      onDeleted?.(recordId)
+    } catch (error) {
+      if (error instanceof BusinessesApiError && error.status === 409) {
+        setConflict(true)
+      }
+      setFormError(describeError(error, 'delete'))
+      setConfirmDelete(false)
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -661,7 +696,49 @@ export default function BusinessForm({
             </button>
           )
         )}
+        {mode === 'edit' && onDeleted && (
+          <button
+            className="record-form__danger"
+            type="button"
+            disabled={isSubmitting || isDeleting}
+            onClick={() => setConfirmDelete(true)}
+          >
+            Delete record
+          </button>
+        )}
       </div>
+
+      {confirmDelete && (
+        <div
+          className="record-form__confirm"
+          role="alert"
+          aria-labelledby={`${formId}-delete-title`}
+        >
+          <p id={`${formId}-delete-title`}>
+            Delete “{values.businessName.trim() || 'this record'}”? This cannot be undone.
+          </p>
+          <div className="record-form__confirm-actions">
+            <button
+              className="record-form__danger"
+              type="button"
+              disabled={isDeleting}
+              onClick={() => {
+                void handleDelete()
+              }}
+            >
+              {isDeleting ? 'Deleting…' : 'Delete permanently'}
+            </button>
+            <button
+              className="record-form__secondary"
+              type="button"
+              disabled={isDeleting}
+              onClick={() => setConfirmDelete(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
     </form>
   )
 }

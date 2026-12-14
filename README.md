@@ -32,6 +32,16 @@ Open <http://localhost:8080>. The development-only researcher login is:
 
 These credentials are enabled only by `compose.dev.yaml`; do not use that override in production. The production Compose configuration does not create a default account.
 
+### Load sample data
+
+For a ready-to-try dataset instead of the full research CSV:
+
+```bash
+./scripts/seed-sample-data.sh
+```
+
+The script copies `.env.example` to `.env` when needed, builds and starts the development stack, and imports 32 sample records from `backend/sample-data/businesses.sample.csv`. The sample covers every broad industry, the newspaper list, ownership types and demographics, open and closed businesses, and a mix of complete and sparse records. The import replaces the local `businesses` table, so reserve it for a disposable local database.
+
 ## Researcher accounts
 
 Create an account from the backend container; the command prompts for the password and stores an Argon2id hash:
@@ -82,16 +92,17 @@ docker compose -f compose.yaml -f compose.dev.yaml run --rm \
   backend python -m app.cli import-businesses /run/businesses.csv
 ```
 
-Re-running the command replaces the table rather than appending duplicates. The public database page reads from `GET /api/v1/businesses` and shows 25 records per page.
+Re-running the command replaces the table rather than appending duplicates. The public database page reads from `GET /api/v1/businesses` and shows 25 records per page. The repository includes `backend/sample-data/businesses.sample.csv`, a 32-row example that can be imported with the same command (or via `./scripts/seed-sample-data.sh`).
 
-## Add and update records
+## Add, update, and delete records
 
 Sign in at `/login`, then open `/data-entry`. Any active researcher account can:
 
 - **Add Record** — create one new business record. Business name, broad industry, specific industry, source year, source ID, newspaper, in-city-directories, and Google modern business are required; blank optional fields are stored as unknown.
 - **Find & Update** — search by business name, owner, address, or industry, select one record, and save changes to that record only.
+- **Delete a record** — while editing a selected record, choose **Delete record** and confirm. Deletion is permanent and limited to one record at a time.
 
-Both workflows call authenticated FastAPI endpoints that also validate the request origin. Each change records the researcher username in `createdBy` / `updatedBy`. Saving checks the record's `version`: if another researcher saved the same record after you opened it, the save is rejected with `409 Conflict` instead of overwriting their work, and the form offers to discard your local changes and reload the latest record. This is deliberately not a bulk-import workflow; use `import-businesses` to replace the dataset.
+These workflows call authenticated FastAPI endpoints that also validate the request origin. Each change records the researcher username in `createdBy` / `updatedBy`. Saving and deleting both check the record's `version`: if another researcher changed the same record after you opened it, the request is rejected with `409 Conflict` instead of overwriting or deleting their work, and the form offers to reload the latest record. This is deliberately not a bulk-import workflow; use `import-businesses` to replace the dataset.
 
 ## Production deployment notes
 

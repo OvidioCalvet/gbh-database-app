@@ -37,7 +37,7 @@ Invalidate the session and clear its cookie; return `204` on success.
 
 # Business records API contract
 
-The list, detail, and industry routes are public. Creating and updating records requires a valid researcher session, a trusted `Origin` header, and is limited to one record per request.
+The list, detail, and industry routes are public. Creating, updating, and deleting records requires a valid researcher session, a trusted `Origin` header, and is limited to one record per request.
 
 ## `GET /api/v1/businesses`
 
@@ -172,8 +172,12 @@ Requires the session cookie and `Origin: <allowed origin>`. Send only the fields
 }
 ```
 
+## `DELETE /api/v1/businesses/{id}?expectedVersion={version}`
+
+Requires the session cookie and `Origin: <allowed origin>`. Send `expectedVersion`, the `version` value most recently read from the record. Deletes the record and returns `204 No Content` with no body. If the stored version no longer matches `expectedVersion`, the server returns `409 Conflict` without deleting the record, and the client must reload it before deleting again. Returns `401` without a session, `403` for an untrusted or missing origin, `404` for a missing record, and `422` when `expectedVersion` is missing or invalid.
+
 ## Audit behavior
 
 `createdBy` and `updatedBy` contain the username of the researcher who made the change. Imported CSV rows keep `null` audit users until a researcher edits them.
 
-The database page requests 25 records per page and advances with `offset`. The `/data-entry` page uses these write routes for the add and find-and-update workflows.
+The database page requests 25 records per page and advances with `offset`. The `/data-entry` page uses these write routes for the add, find-and-update, and delete workflows.

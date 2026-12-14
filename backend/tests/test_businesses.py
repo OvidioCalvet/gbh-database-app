@@ -596,3 +596,71 @@ def test_update_rejects_clearing_required_fields(api_client: TestClient) -> None
             assert response.status_code == 422, field
     finally:
         _delete_record(record_id)
+
+
+def test_delete_requires_authentication_and_allowed_origin(api_client: TestClient) -> None:
+    unauthenticated = api_client.delete(
+        "/api/v1/businesses/1",
+        params={"expectedVersion": 1},
+        headers={"Origin": ORIGIN},
+    )
+    assert unauthenticated.status_code == 401
+
+    _log_in(api_client)
+
+    untrusted_origin = api_client.delete(
+        "/api/v1/businesses/999999999",
+        params={"expectedVersion": 1},
+        headers={"Origin": "https://untrusted.example"},
+    )
+    assert untrusted_origin.status_code == 403
+
+
+def test_researcher_can_delete_a_record(api_client: TestClient) -> None:
+    _log_in(api_client)
+    marker = f"delete-{uuid.uuid4().hex[:10]}"
+
+    created = api_client.post(
+        "/api/v1/businesses",
+        json=_write_payload(f"Delete Test {marker}"),
+        headers={"Origin": ORIGIN},
+    )
+    assert created.status_code == 201
+    record_id = created.json()["id"]
+    version = created.json()["version"]
+
+    try:
+        missing_version = api_client.delete(
+            f"/api/v1/businesses/{record_id}",
+            headers={"Origin": ORIGIN},
+        )
+        assert missing_version.status_code == 422
+
+        stale = api_client.delete(
+            f"/api/v1/businesses/{record_id}",
+            params={"expectedVersion": version + 1},
+            headers={"Origin": ORIGIN},
+        )
+        assert stale.status_code == 409
+        assert "changed by someone else" in stale.json()["detail"]
+
+        assert api_client.get(f"/api/v1/businesses/{record_id}").status_code == 200
+
+        deleted = api_client.delete(
+            f"/api/v1/businesses/{record_id}",
+            params={"expectedVersion": version},
+            headers={"Origin": ORIGIN},
+        )
+        assert deleted.status_code == 204
+        assert deleted.content == b""
+
+        assert api_client.get(f"/api/v1/businesses/{record_id}").status_code == 404
+
+        missing = api_client.delete(
+            f"/api/v1/businesses/{record_id}",
+            params={"expectedVersion": version},
+            headers={"Origin": ORIGIN},
+        )
+        assert missing.status_code == 404
+    finally:
+        _delete_record(record_id)

@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
@@ -509,3 +509,40 @@ async def update_business(
         raise HTTPException(status_code=404, detail="Business record not found.")
 
     return _detail_from_row(row)
+
+
+@router.delete("/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_business(
+    record_id: int,
+    request: Request,
+    expected_version: int = Query(alias="expectedVersion", ge=1),
+    user: AuthenticatedUser = Depends(require_current_user),
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> Response:
+    require_allowed_origin(request)
+
+    async with pool.acquire() as connection:
+        deleted_id = await connection.fetchval(
+            """
+            DELETE FROM businesses
+            WHERE id = $1 AND version = $2
+            RETURNING id
+            """,
+            record_id,
+            expected_version,
+        )
+        if deleted_id is None:
+            current_version = await connection.fetchval(
+                "SELECT version FROM businesses WHERE id = $1", record_id
+            )
+            if current_version is None:
+                raise HTTPException(status_code=404, detail="Business record not found.")
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "This record was changed by someone else since you opened it. "
+                    "Reload the record before deleting it."
+                ),
+            )
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

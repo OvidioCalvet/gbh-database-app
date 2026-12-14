@@ -940,7 +940,8 @@
 }
 
 .record-form__submit,
-.record-form__secondary {
+.record-form__secondary,
+.record-form__danger {
   min-height: 46px;
   padding: 0.65rem 1.2rem;
   border-radius: 0.25rem;
@@ -971,10 +972,44 @@
   background: #eef1fa;
 }
 
+.record-form__danger {
+  border: 1px solid #a12618;
+  color: #a12618;
+  background: #fff;
+}
+
+.record-form__danger:hover:not(:disabled) {
+  color: #fff;
+  background: #a12618;
+}
+
 .record-form__submit:disabled,
-.record-form__secondary:disabled {
+.record-form__secondary:disabled,
+.record-form__danger:disabled {
   opacity: 0.72;
   cursor: wait;
+}
+
+.record-form__confirm {
+  margin: 1rem 0 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e0b4ae;
+  border-left: 4px solid #a12618;
+  border-radius: 0.25rem;
+  background: #fff6f5;
+}
+
+.record-form__confirm p {
+  margin: 0 0 0.75rem;
+  color: #821d13;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.record-form__confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
 .record-search__form {

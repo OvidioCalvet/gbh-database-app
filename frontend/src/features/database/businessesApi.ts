@@ -232,3 +232,20 @@ export async function updateBusiness(
 ): Promise<BusinessDetail> {
   return sendJson<BusinessDetail>(`/api/v1/businesses/${id}`, 'PATCH', input, signal)
 }
+
+export async function deleteBusiness(
+  id: number,
+  expectedVersion: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  const search = new URLSearchParams({ expectedVersion: String(expectedVersion) })
+  const response = await fetch(`/api/v1/businesses/${id}?${search.toString()}`, {
+    method: 'DELETE',
+    signal,
+    credentials: 'same-origin',
+  })
+
+  if (!response.ok) {
+    throw await readError(response)
+  }
+}
